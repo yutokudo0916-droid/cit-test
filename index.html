@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="app-ver" content="4e8e8887a9">
+<meta name="app-ver" content="26350a782d">
 <title>小テスト勉強帳</title><link rel="apple-touch-startup-image" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/splash-1170x2532.png">
 <link rel="apple-touch-startup-image" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/splash-1179x2556.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=3"><link rel="icon" type="image/png" href="/favicon.png?v=3"><link rel="manifest" href="/manifest.json?v=3"><meta name="apple-mobile-web-app-title" content="勉強帳"><meta name="theme-color" content="#0031d8">
@@ -412,6 +412,11 @@ const exOf=s=>(s.exams||[]).slice().sort((a,b)=>exDate(a)-exDate(b));
 const exEnd=e=>new Date(e.date+'T'+(e.end||e.start||'23:59')+':00+09:00');
 const nextEx=s=>exOf(s).find(e=>exEnd(e)>new Date());
 const isDone=s=>exOf(s).length>0&&!nextEx(s);
+// 学期の名前（メモの「2026後期」。なければ最後のテストの日付から：4〜8月＝前期、9〜3月＝後期）
+const termOf=s=>{const m=String(s.term||'').normalize('NFKC').match(/(20\d\d)\s*年?度?\s*(前期|後期)/);if(m)return m[1]+m[2];const e=exOf(s).slice(-1)[0];if(!e)return '';const y=+e.date.slice(0,4),mo=+e.date.slice(5,7);return mo>=4&&mo<=8?y+'前期':(mo<4?y-1:y)+'後期'};
+const doneTerms=()=>{const by={};nonCert().filter(isDone).forEach(s=>{const t=termOf(s);(by[t]=by[t]||[]).push(s)});return Object.keys(by).sort((a,b)=>b.slice(0,4)-a.slice(0,4)||(a.slice(4)==='後期'?-1:1)).map(t=>({t,list:by[t].sort((a,b)=>exDate(exOf(b).slice(-1)[0])-exDate(exOf(a).slice(-1)[0]))}))};
+const termLink=t=>'#term-'+encodeURIComponent(t);
+const upOf=s=>s.cert?{h:'#cert',l:'資格の勉強'}:isDone(s)?{h:termLink(termOf(s)),l:termOf(s)}:{h:'#home',l:'教科一覧'};
 const nonCert=()=>S.subjects.filter(s=>!s.cert);const certs=()=>S.subjects.filter(s=>s.cert).sort((a,b)=>(a.certOrder??99)-(b.certOrder??99)||(a.createdAt||0)-(b.createdAt||0));const tchr=s=>s.cert?esc(s.teacher):esc(s.teacher)+' 先生';
 const certInfoHTML=s=>(s.cinfo&&s.cinfo.length)?`<div class="exbox" style="margin-bottom:14px"><h4>試験の情報</h4>${s.cinfo.map(r=>`<p><b>${esc(r.k)}：</b>${esc(r.v)}</p>`).join('')}${s.csrc?`<p class="note" style="margin-top:8px">${esc(s.csrc)}</p>`:''}</div>`:'';
 const fmtEx=e=>{const d=new Date(e.date+'T00:00:00Z');return `${d.getUTCMonth()+1}/${d.getUTCDate()}（${WD[d.getUTCDay()]}）${e.start?' '+e.start+(e.end?'〜'+e.end:''):''}`};
@@ -424,7 +429,7 @@ const childrenOf=(sid,P)=>{const c=[];under(sid,P).forEach(t=>{const q=pathOf(t)
 const directOf=(sid,P)=>under(sid,P).filter(t=>pathOf(t).length===P.length);
 const gKey=(sid,P)=>sid+'~'+encodeURIComponent(P.join(SEP));
 const gLink=(sid,P)=>'#g-'+gKey(sid,typeof P==='string'?[P]:P);
-const crumbs=(sid,P,self)=>{const s=subj(sid);if(!s)return '<span class="cx"><a href="#home">教科一覧</a></span>';const n=self?P.length-1:P.length;let h=`<span class="cx">${s.cert?'<a href="#cert">資格の勉強</a>':'<a href="#home">教科一覧</a>'} ／ <a href="#s-${esc(sid)}">${esc(s.name)}</a>${n?' ／ ':''}</span>`;for(let k=0;k<n;k++)h+=`${k?' ／ ':''}<a href="${esc(gLink(sid,P.slice(0,k+1)))}">${esc(P[k])}</a>`;return h};
+const crumbs=(sid,P,self)=>{const s=subj(sid);if(!s)return '<span class="cx"><a href="#home">教科一覧</a></span>';const n=self?P.length-1:P.length;let h=`<span class="cx"><a href="${upOf(s).h}">${upOf(s).l}</a> ／ <a href="#s-${esc(sid)}">${esc(s.name)}</a>${n?' ／ ':''}</span>`;for(let k=0;k<n;k++)h+=`${k?' ／ ':''}<a href="${esc(gLink(sid,P.slice(0,k+1)))}">${esc(P[k])}</a>`;return h};
 const collapse=(sid,P)=>{while(childrenOf(sid,P).length===1&&!directOf(sid,P).length)P=[...P,childrenOf(sid,P)[0]];return P};
 const nodeCard=(sid,P)=>{const list=under(sid,P),gid='grp_'+gKey(sid,P),gt=test(gid),st=stats(gid),ch=childrenOf(sid,P);
   return `<button class="card" data-go="${esc(gLink(sid,collapse(sid,P)))}" style="min-height:0"><b>${esc(P[P.length-1])}</b><span class="who">${ch.length?ch.length+'つの範囲・':''}テスト${list.length}件・${gt.questions.length}問</span><div><div class="bar"><i style="width:${st.best??0}%"></i></div><span class="meta"><span>まとめて${st.at.length}回</span><span>${st.best==null?'未受験':'最高 '+st.best+'%'}</span></span></div></button>`};
@@ -504,7 +509,7 @@ function render(){
   if(S.edit)return renderEdit();
   if(S.run)return renderRun();
   const h=location.hash.slice(1);
-  document.getElementById('tabH')?.classList.toggle('on',h!=='cal'&&h!=='done'&&h!=='find'&&!['me','move','ai','add','admin','ntf'].includes(h)&&!h.startsWith('upd-')&&!h.startsWith('ntfs-'));document.getElementById('tabC')?.classList.toggle('on',h==='cal');document.getElementById('tabD')?.classList.toggle('on',h==='done');document.getElementById('tabF')?.classList.toggle('on',h==='find');document.getElementById('me')?.classList.toggle('on',['me','move','ai','add','admin'].includes(h));
+  document.getElementById('tabH')?.classList.toggle('on',h!=='cal'&&h!=='done'&&h!=='find'&&!['me','move','ai','add','admin','ntf'].includes(h)&&!h.startsWith('upd-')&&!h.startsWith('ntfs-')&&!h.startsWith('term-'));document.getElementById('tabC')?.classList.toggle('on',h==='cal');document.getElementById('tabD')?.classList.toggle('on',h==='done'||h.startsWith('term-'));document.getElementById('tabF')?.classList.toggle('on',h==='find');document.getElementById('me')?.classList.toggle('on',['me','move','ai','add','admin'].includes(h));
   updBadge();ntfDot();ntfSched();
   if(h.startsWith('s-')&&subj(h.slice(2)))return renderSubject(h.slice(2));
   if(h==='cal')return renderCal();
@@ -516,6 +521,7 @@ function render(){
   if(h.startsWith('upd-'))return renderUpd(h.slice(4));
   if(h.startsWith('ntfs-'))return renderNtfSub(decodeURIComponent(h.slice(5)));
   if(h==='cert')return renderCert();
+  if(h.startsWith('term-'))return renderTerm(decodeURIComponent(h.slice(5)));
   if(h==='me')return renderMe();
   if(h==='add')return renderAdd();
   if(h==='admin')return renderAdmin();
@@ -528,8 +534,8 @@ function render(){
 
 const autoNext=()=>lsGet('qsb-auto')==='1';
 function lastProg(){const ps=Object.values(S.prog||{}).filter(p=>p&&p.tid&&p.qids&&p.qids.length).sort((a,b)=>(b.at||0)-(a.at||0));for(const p of ps){if(progOf(p.tid)&&test(p.tid))return p}return null}
-function resumeHTML(){const p=lastProg();if(!p)return '';const t=test(p.tid),s=subj(t.subjectId),n=p.qids.length,done=(p.ans||[]).length,ok=(p.ans||[]).filter(a=>a.ok).length;
-  return `<h3 style="margin-top:0">続きから解く</h3><div class="list" style="margin-bottom:20px"><div class="item"><b>${esc(t.title)}</b><p class="note" style="margin:4px 0 12px">${s?esc(s.name)+' ・ ':''}${p.mode==='wrong'?'解き直し':'クイズ'} ${Math.min(p.i+1,n)}問目／${n}問（ここまで ${ok}/${done} 正解）・ ${fmt(p.at)}</p><div class="row"><button class="btn p" id="resTop" data-tid="${esc(p.tid)}">続きから</button></div></div></div>`}
+function resumeHTML(){const p=lastProg();if(!p||(p.at||0)<=+(lsGet('qsb-res-hide')||0))return '';const t=test(p.tid),s=subj(t.subjectId),n=p.qids.length,done=(p.ans||[]).length,ok=(p.ans||[]).filter(a=>a.ok).length;
+  return `<h3 style="margin-top:0">続きから解く</h3><div class="list" style="margin-bottom:20px"><div class="item"><b>${esc(t.title)}</b><p class="note" style="margin:4px 0 12px">${s?esc(s.name)+' ・ ':''}${p.mode==='wrong'?'解き直し':'クイズ'} ${Math.min(p.i+1,n)}問目／${n}問（ここまで ${ok}/${done} 正解）・ ${fmt(p.at)}</p><div class="row"><button class="btn p" id="resTop" data-tid="${esc(p.tid)}">続きから</button><button class="btn" id="resHide" aria-label="続きから解くを消す">消す</button></div></div></div>`}
 function todayHTML(up){
   const seen=new Set(),rows=[];
   for(const {s,e} of up){if(seen.has(s.id)||s.prep)continue;seen.add(s.id);if(dayDiff(e)!==1||rows.length>=3)continue;
@@ -610,12 +616,14 @@ function renderQView(){
   showHL();
 }
 function renderFind(){
-  app.innerHTML=`<h2>検索</h2><p class="lead">科目名・先生の名前・用語で、全教科から探します。「憲法 平等」のように空白で区切ると、科目や言葉でしぼれます。ひらがなでも探せます。</p><div style="position:relative"><input type="search" id="fq" placeholder="例：憲法 平等、微積、けんえつ" autocomplete="off" value="${esc(S.fq||'')}" style="padding-right:48px"><span class="fspin" id="fsp" role="status" aria-label="検索中" hidden></span></div><div class="chips" id="fsub" role="group" aria-label="科目で絞り込む">${[{id:'',name:'すべて'},...nonCert(),...certs()].map(s=>`<button class="chip" data-fs="${esc(s.id)}">${esc(s.name)}<b></b></button>`).join('')}</div><div id="fr" style="margin-top:16px"></div>`;
-  if(S.fsub&&!subj(S.fsub))S.fsub='';
+  app.innerHTML=`<h2>検索</h2><p class="lead">科目名・先生の名前・用語で、全教科から探します。「憲法 平等」のように空白で区切ると、科目や言葉でしぼれます。ひらがなでも探せます。</p><div style="position:relative"><input type="search" id="fq" placeholder="例：憲法 平等、微積、けんえつ" autocomplete="off" value="${esc(S.fq||'')}" style="padding-right:48px"><span class="fspin" id="fsp" role="status" aria-label="検索中" hidden></span></div><div class="chips" id="fsub" role="group" aria-label="科目で絞り込む">${[{id:'',name:'すべて'},...nonCert().filter(s=>!isDone(s)),...certs(),...doneTerms().flatMap(g=>[{id:'term:'+g.t,name:g.t},...g.list])].map(s=>`<button class="chip" data-fs="${esc(s.id)}">${esc(s.name)}<b></b></button>`).join('')}</div><div id="fr" style="margin-top:16px"></div>`;
+  const fT=()=>(S.fsub||'').startsWith('term:')?doneTerms().find(g=>g.t===S.fsub.slice(5)):null;
+  if(S.fsub&&!subj(S.fsub)&&!fT())S.fsub='';
+  const inF=sid=>{if(!S.fsub)return true;const g=fT();return g?g.list.some(s=>s.id===sid):sid===S.fsub},fName=()=>{const g=fT();return g?g.t:(subj(S.fsub)||{}).name||''};
   const fsb=document.getElementById('fsub'),PH=document.getElementById('fq').placeholder;
   // cnt：科目ごとの件数（検索していないときは null）
-  const paintS=cnt=>{const cur=S.fsub||'';fsb.querySelectorAll('[data-fs]').forEach(b=>{const id=b.dataset.fs,on=id===cur,n=cnt?(id?cnt[id]||0:Object.values(cnt).reduce((a,x)=>a+x,0)):0;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);b.classList.toggle('zero',!!cnt&&!n&&!on);b.querySelector('b').textContent=cnt?n:''});
-    document.getElementById('fq').placeholder=cur?subj(cur).name+'の中から探す':PH};
+  const paintS=cnt=>{const cur=S.fsub||'';fsb.querySelectorAll('[data-fs]').forEach(b=>{const id=b.dataset.fs,on=id===cur,n=cnt?(id.startsWith('term:')?(doneTerms().find(g=>g.t===id.slice(5))||{list:[]}).list.reduce((a,s)=>a+(cnt[s.id]||0),0):id?cnt[id]||0:Object.values(cnt).reduce((a,x)=>a+x,0)):0;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);b.classList.toggle('zero',!!cnt&&!n&&!on);b.querySelector('b').textContent=cnt?n:''});
+    document.getElementById('fq').placeholder=cur?fName()+'の中から探す':PH};
   const pickS=id=>{S.fsub=id===S.fsub?'':id;run()};
   fsb.onclick=e=>{const b=e.target.closest('[data-fs]');if(b)pickS(b.dataset.fs)};
   const q=document.getElementById('fq'),out=document.getElementById('fr');
@@ -636,12 +644,12 @@ function renderFind(){
     T.forEach(x=>x.r=x.a.map(a=>/^[a-z0-9]{1,3}$/.test(a)?new RegExp('(^|[^a-z])'+a+'(?![a-z])'):null));
     const hitA=(x,txt,set)=>{for(let i=0;i<x.a.length;i++){const r=x.r[i];if(r?r.test(txt):txt.includes(x.a[i]))return 2}return hit(x.t,txt,set)};
     // 科目：名前・先生の名前にそのまま入っているか、漢字だけの略（微積→微分積分）
-    const sHit=(x,s)=>{const nm=ns(s.name||''),tx=nm+'\n'+ns(s.teacher||'').replace(/\s+/g,'');
+    const sHit=(x,s)=>{const nm=ns(s.name||''),tx=nm+'\n'+ns(s.teacher||'').replace(/\s+/g,'')+(s.cert?'':'\n'+termOf(s)+'\n'+termOf(s).replace(/(前|後)期/,'年$&'));
       if(x.a.some((a,i)=>x.r[i]?x.r[i].test(tx):(a===x.t||a.length>1)&&tx.includes(a)))return true;
-      const k=({'びせき':'微積','といっく':'toeic','とーいっく':'toeic','じーけんてい':'g検定'})[x.t]||x.t;if(k!==x.t&&tx.includes(k))return true;
+      const k=({'びせき':'微積','といっく':'toeic','とーいっく':'toeic','じーけんてい':'g検定','こうき':'後期','ぜんき':'前期'})[x.t]||x.t;if(k!==x.t&&tx.includes(k))return true;
       if(!/^[一-鿿]{2,5}$/.test(k))return false;let p=-1;for(const c of k){p=nm.indexOf(c,p+1);if(p<0)return false}return true};
     const SH={};S.subjects.forEach(s=>SH[s.id]=T.map(x=>sHit(x,s)));
-    const hitsS=S.subjects.filter(s=>(!S.fsub||s.id===S.fsub)&&SH[s.id].every(Boolean));
+    const hitsS=S.subjects.filter(s=>inF(s.id)&&SH[s.id].every(Boolean));
     // 科目名に当たった言葉は、本文になくてもよい（ほかの言葉が本文にあるときだけ）
     const score=(sid,s0)=>{const txt=ns(s0);const set=bg(txt),sh=SH[sid]||[];let s=0,any=false;for(let i=0;i<T.length;i++){const h=hitA(T[i],txt,set);if(h)any=true;if(!h&&!sh[i])return 0;s+=sh[i]?2:h}return any?s:0};
     let hitsN=[],hitsQ=[];const full=T.length*2;
@@ -653,11 +661,13 @@ function renderFind(){
       let best=x.q,bs=-1;[x.q,x.exp,x.major,x.minor,x.concl].filter(Boolean).forEach(p=>{const tt=ns(p),st=bg(tt);const v=T.reduce((a,k)=>a+hitA(k,tt,st),0);if(v>bs){bs=v;best=p}});
       hitsQ.push({t,x,txt:best,sc})})});
     const cnt={};hitsN.forEach(h=>cnt[h.n.subjectId]=(cnt[h.n.subjectId]||0)+1);hitsQ.forEach(h=>cnt[h.t.subjectId]=(cnt[h.t.subjectId]||0)+1);paintS(cnt);
-    const allN=hitsN.length+hitsQ.length;if(S.fsub){hitsN=hitsN.filter(h=>h.n.subjectId===S.fsub);hitsQ=hitsQ.filter(h=>h.t.subjectId===S.fsub)}
+    const allN=hitsN.length+hitsQ.length;if(S.fsub){hitsN=hitsN.filter(h=>inF(h.n.subjectId));hitsQ=hitsQ.filter(h=>inF(h.t.subjectId))}
     const by=(a,b)=>b.sc-a.sc;hitsN.sort(by);hitsQ.sort(by);
     const near=h=>h.sc<full?'<span class="note" style="font-size:12px">（似ている）</span> ':'';
-    const sH=hitsS.length?`<h3 style="margin-top:0">科目（${hitsS.length}）</h3>${hitsS.map(s=>`<button class="hit" data-go="#s-${esc(s.id)}"><b>${hl(s.name,terms)}</b><small style="margin:2px 0 0">${esc([s.teacher,'テスト'+S.tests.filter(t=>t.subjectId===s.id).length+'件','まとめ'+S.notes.filter(n=>n.subjectId===s.id).length+'件'].filter(Boolean).join(' ・ '))}</small></button>`).join('')}`:'';
-    out.innerHTML=(sH||hitsN.length||hitsQ.length)?`${sH}${hitsN.length?`<h3${sH?'':' style="margin-top:0"'}>まとめ（${hitsN.length}）</h3>${hitsN.slice(0,30).map(h=>`<button class="hit" data-hn="${esc(h.n.id)}"><small>${esc(subj(h.n.subjectId).name)} ／ ${esc(h.n.title)}</small>${near(h)}${hl(h.L,terms)}</button>`).join('')}`:''}${hitsQ.length?`<h3>問題（${hitsQ.length}）</h3>${hitsQ.slice(0,50).map(h=>`<button class="hit" data-hq="${esc(h.t.id+'|'+h.x.id)}"><small>${esc(subj(h.t.subjectId).name)} ／ ${esc(h.t.title)}</small>${near(h)}${hl(h.txt,terms)}<br><span class="note">答え：${esc(ansText(h.x).slice(0,120))}</span></button>`).join('')}`:''}`:!YOMI&&raw.some(isHira)?'<div class="empty">読みを調べています…</div>':S.fsub&&allN?`<div class="empty">${esc(subj(S.fsub).name)}では見つかりませんでした。<div style="margin-top:12px"><button class="btn" id="fsAll">すべての科目で見る（${allN}件）</button></div></div>`:'<div class="empty">見つかりませんでした。言葉を短くするか、減らしてみてください。</div>';
+    const tG=doneTerms().filter(g=>T.every(x=>{const n=g.t+'\n'+g.t.replace(/(前|後)期/,'年$&'),k=({'こうき':'後期','ぜんき':'前期'})[x.t]||x.t;return k.length>1&&n.includes(k)}));
+    const tH=tG.length?`<h3 style="margin-top:0">学期</h3>${tG.map(g=>`<button class="hit" data-go="${termLink(g.t)}"><b>${hl(g.t,terms)}</b><small style="margin:2px 0 0">終わった科目 ${g.list.length}科目</small></button>`).join('')}`:'';
+    const sH=tH+(hitsS.length?`<h3${tH?'':' style="margin-top:0"'}>科目（${hitsS.length}）</h3>${hitsS.map(s=>`<button class="hit" data-go="#s-${esc(s.id)}"><b>${hl(s.name,terms)}</b><small style="margin:2px 0 0">${esc([s.teacher,'テスト'+S.tests.filter(t=>t.subjectId===s.id).length+'件','まとめ'+S.notes.filter(n=>n.subjectId===s.id).length+'件'].filter(Boolean).join(' ・ '))}</small></button>`).join('')}`:'');
+    out.innerHTML=(sH||hitsN.length||hitsQ.length)?`${sH}${hitsN.length?`<h3${sH?'':' style="margin-top:0"'}>まとめ（${hitsN.length}）</h3>${hitsN.slice(0,30).map(h=>`<button class="hit" data-hn="${esc(h.n.id)}"><small>${esc(subj(h.n.subjectId).name)} ／ ${esc(h.n.title)}</small>${near(h)}${hl(h.L,terms)}</button>`).join('')}`:''}${hitsQ.length?`<h3>問題（${hitsQ.length}）</h3>${hitsQ.slice(0,50).map(h=>`<button class="hit" data-hq="${esc(h.t.id+'|'+h.x.id)}"><small>${esc(subj(h.t.subjectId).name)} ／ ${esc(h.t.title)}</small>${near(h)}${hl(h.txt,terms)}<br><span class="note">答え：${esc(ansText(h.x).slice(0,120))}</span></button>`).join('')}`:''}`:!YOMI&&raw.some(isHira)?'<div class="empty">読みを調べています…</div>':S.fsub&&allN?`<div class="empty">${esc(fName())}では見つかりませんでした。<div style="margin-top:12px"><button class="btn" id="fsAll">すべての科目で見る（${allN}件）</button></div></div>`:'<div class="empty">見つかりませんでした。言葉を短くするか、減らしてみてください。</div>';
     const fa=document.getElementById('fsAll');if(fa)fa.onclick=()=>pickS('');
     const HLT=[...new Set([...raw,...terms])];
     out.querySelectorAll('[data-hn]').forEach(b=>b.onclick=()=>{const n=S.notes.find(x=>x.id===b.dataset.hn);S.hl={q:q.value.trim(),terms:HLT};S.edit={kind:'noteview',data:n,from:'find'};q.blur();render();window.scrollTo(0,0)});
@@ -1072,6 +1082,7 @@ function ntfDot(){const b=document.getElementById('bell');if(!b)return;const rd=
   b.classList.toggle('on',un);b.classList.toggle('cur',location.hash==='#ntf');b.setAttribute('aria-label',un?'お知らせ（未読あり）':'お知らせ');updBadge()}
 function ntfWhen(at){if(!at)return '';const d=Math.floor((Date.now()+9*36e5)/NTF_DAY)-Math.floor((at+9*36e5)/NTF_DAY);if(d<=0)return '今日';if(d===1)return '昨日';if(d<7)return d+'日前';const x=new Date(at+9*36e5);return (x.getUTCMonth()+1)+'/'+x.getUTCDate()}
 const UPD_INFO={
+'終わった科目を「2026後期」のように学期でまとめ、検索からも開けるように。「続きから解く」を消せるように':[['テストが全部終わった科目を、「完了済み」に学期ごとにまとめました','検索に「2026後期」と打つと、そのまとまりと中の科目を開けます。検索欄の下の「2026後期」ボタンで、その学期の科目だけから探せます','ホームの「続きから解く」に「消す」ボタンを付けました。解きかけの記録は残るので、そのテストの画面から続きを解けます'],['下のタブの「完了済み」か、検索から開きます','「続きから解く」は「消す」を押すと消え、次に問題を解きかけにするとまた出ます'],['ホームを開く','#home']],
 '教科の追加や編集の画面に、戻るボタンが出ていなかったのを修正':[['スマホで、教科の追加・編集、テストやまとめの編集、勉強資料PDF、まとめテストを作る画面にも、左上に「戻る」が出るようにしました'],['左上の「戻る」を押します。書きかけの内容があるときは、消してよいか確認が出ます'],['ホームを開く','#home']],
 '「苦手まとめ」（全教科）をなくしてホームをすっきり':[['全教科の間違えた問題をまとめて解く「苦手まとめ」をなくしました'],['間違えた問題は、それぞれのテストの「間違えた問題だけ」や、教科のページの「間違えた問題まとめ」から解き直せます'],['ホームを開く','#home']],
 '検索で、科目のボタンを押してその科目だけに絞れるように':[['検索欄の下に科目のボタンが並び、押すとその科目のまとめと問題だけが出るようにしました','ボタンの数字は、その科目で見つかった件数です'],['検索欄に用語を打って、科目のボタンを押します（横に動かすとほかの科目も出ます）','「すべて」か、同じボタンをもう一度押すと元に戻ります'],['検索を開く','#find']],
@@ -1264,8 +1275,9 @@ function renderMe(){
   const ex=document.getElementById('expW');if(ex)ex.onclick=exportStandalone;
 }
 
-const APP_VERSION='1.55.2';
+const APP_VERSION='1.56.0';
 const CHANGELOG=[
+  ['1.56.0','12/21','終わった科目を「2026後期」のように学期でまとめ、検索からも開けるように。「続きから解く」を消せるように'],
   ['1.55.2','12/21','教科の追加や編集の画面に、戻るボタンが出ていなかったのを修正'],
   ['1.55.1','12/21','「苦手まとめ」（全教科）をなくしてホームをすっきり'],
   ['1.55.0','12/21','検索で、科目のボタンを押してその科目だけに絞れるように'],
@@ -1416,10 +1428,14 @@ function renderCal(){
   app.querySelectorAll('[data-day]').forEach(c=>c.onclick=()=>{S.calD=c.dataset.day;render()});
 }
 function renderDone(){
-  const past=nonCert().flatMap(s=>exOf(s).filter(e=>exEnd(e)<=new Date()).map(e=>({s,e}))).sort((a,b)=>exDate(b.e)-exDate(a.e));
-  app.innerHTML=`<h2>終了したテスト</h2><p class="lead">終わったテストの一覧です。押すと、その教科の問題やまとめを見返せます。</p>
-  ${past.length?`<input type="search" id="dq" placeholder="科目名・先生の名前で検索（例：微分、藤田）" value="${esc(S.dq||'')}" style="margin-bottom:16px"><p class="note" id="dqn" style="margin:-8px 0 12px"></p><div class="exlist">${past.map(({s,e})=>`<button class="exrow" data-go="#s-${esc(s.id)}" data-q="${esc(fold(s.name+' '+s.teacher+' '+(s.term||'')+' '+(e.title||''),true))}"><span class="d">${esc(fmtEx(e).split(' ')[0])}</span><span class="t">${esc(s.name)} ${esc(e.title||'')}<small>${esc([s.teacher+' 先生',e.room,e.weight].filter(Boolean).join(' ・ '))}</small></span><span class="left done">終了</span></button>`).join('')}</div>`:'<div class="empty">まだ終わったテストはありません。</div>'}`;
-  const q=document.getElementById('dq');if(q){const f=()=>{S.dq=q.value;const w=fold(q.value,true).split(/\s+/).filter(Boolean);let n=0;app.querySelectorAll('[data-q]').forEach(el=>{const ok=w.every(x=>el.dataset.q.includes(x));el.style.display=ok?'':'none';if(ok)n++});document.getElementById('dqn').textContent=w.length?(n?n+'件のテストが見つかりました':'見つかりませんでした'):''};q.oninput=f;f()}
+  const past=nonCert().flatMap(s=>exOf(s).filter(e=>exEnd(e)<=new Date()).map(e=>({s,e}))).sort((a,b)=>exDate(b.e)-exDate(a.e)),gs=doneTerms();
+  const row=({s,e})=>`<button class="exrow" data-go="#s-${esc(s.id)}" data-q="${esc(fold(s.name+' '+s.teacher+' '+(s.term||'')+' '+termOf(s)+' '+(e.title||''),true))}" data-on="${isDone(s)?'':'1'}"><span class="d">${esc(fmtEx(e).split(' ')[0])}</span><span class="t">${esc(s.name)} ${esc(e.title||'')}<small>${esc([s.teacher+' 先生',e.room,e.weight].filter(Boolean).join(' ・ '))}</small></span><span class="left done">終了</span></button>`;
+  app.innerHTML=`<h2>完了済み</h2><p class="lead">テストが終わった科目を、学期ごとにまとめています。押すと、問題やまとめを見返せます。</p>
+  ${past.length?`<input type="search" id="dq" placeholder="科目名・先生の名前で検索（例：微分、藤田）" value="${esc(S.dq||'')}" style="margin-bottom:16px"><p class="note" id="dqn" style="margin:-8px 0 12px"></p>
+  <div id="dterm" class="list" style="margin-bottom:24px">${gs.map(g=>`<button class="item" data-go="${termLink(g.t)}" style="display:flex;gap:12px;align-items:center;text-align:left;width:100%;font:inherit;color:inherit;cursor:pointer"><span style="flex:1;min-width:0"><b>${esc(g.t)}</b>（${g.list.length}科目）<br><span class="note">${g.list.map(s=>esc(s.name)).join('・')}</span></span><span aria-hidden="true" style="color:var(--mut,#888);font-size:20px">›</span></button>`).join('')}</div>
+  <h3 id="dh">終わったテスト（ほかのテストが残っている科目）</h3><div class="exlist" id="dl">${past.map(row).join('')}</div>`:'<div class="empty">まだ終わったテストはありません。</div>'}`;
+  // 検索していないときは学期のまとまり、検索中は当たったテストを1件ずつ
+  const q=document.getElementById('dq');if(q){const $=id=>document.getElementById(id),f=()=>{S.dq=q.value;const w=fold(q.value,true).split(/\s+/).filter(Boolean);let n=0;app.querySelectorAll('[data-q]').forEach(el=>{const ok=w.length?w.every(x=>el.dataset.q.includes(x)):!!el.dataset.on;el.style.display=ok?'':'none';if(ok)n++});$('dterm').style.display=w.length||!gs.length?'none':'';$('dh').style.display=!w.length&&n?'':'none';$('dl').style.display=n?'':'none';$('dqn').textContent=w.length?(n?n+'件のテストが見つかりました':'見つかりませんでした'):''};q.oninput=f;f()}
 }
 const GKINDS=['テスト','小テスト','レポート','スピーチ','出席','提出物','加点','その他'];
 const GCOL=['#1f4fa3','#2e7d32','#c0571b','#7b3fa0','#00838f','#b8860b','#d6336c','#6b7280'];
@@ -1433,6 +1449,9 @@ function renderCert(){
   app.innerHTML=`<p class="crumb"><a href="#home">教科一覧</a></p><h2>資格の勉強</h2><p class="lead">期末テストとは別に、資格の勉強をまとめています。ここの試験は、ホームのテストの予定・カレンダー・お知らせには出ません。</p>
   ${cs.length?`<div class="list">${cs.map(s=>{const ne=nextEx(s),ts=testsOf(s.id),n=ts.reduce((a,t)=>a+(t.mock?0:(t.questions||[]).length),0);return `<button class="item" data-go="#s-${esc(s.id)}" style="display:flex;gap:12px;align-items:center;text-align:left;width:100%;font:inherit;color:inherit;cursor:pointer"><span class="mono" style="background:${esc(s.color||COLORS[0])};flex:none">${esc((s.name||'?')[0])}</span><span style="flex:1;min-width:0"><b>${esc(s.name)}</b><br><span class="note">${esc(ne?'次の試験 '+fmtEx(ne).split(' ')[0]:(s.cnext||s.term||''))}</span><br><span class="note">テスト${ts.length}件・${n}問</span></span>${ne?leftTag(ne):''}<span aria-hidden="true" style="color:var(--mut,#888);font-size:20px">›</span></button>`}).join('')}</div>`:'<div class="empty">まだ資格はありません。教科の編集で「資格の勉強に入れる」にすると、ここに並びます。</div>'}`;
 }
+function renderTerm(t){const g=doneTerms().find(x=>x.t===t);
+  app.innerHTML=`<p class="crumb"><a href="#done">完了済み</a></p><h2>${esc(t)}</h2>${g?`<p class="lead">テストが終わった科目です。問題もまとめも、そのまま使えます。</p><div class="list">${g.list.map(s=>{const ts=testsOf(s.id),n=ts.reduce((a,x)=>a+(x.mock?0:(x.questions||[]).length),0),e=exOf(s).slice(-1)[0];return `<button class="item" data-go="#s-${esc(s.id)}" style="display:flex;gap:12px;align-items:center;text-align:left;width:100%;font:inherit;color:inherit;cursor:pointer"><span class="mono" style="background:${esc(s.color||COLORS[0])};flex:none">${esc((s.name||'?')[0])}</span><span style="flex:1;min-width:0"><b>${esc(s.name)}</b><br><span class="note">${tchr(s)} ・ ${esc(fmtEx(e).split(' ')[0])} 終了</span><br><span class="note">テスト${ts.length}件・${n}問</span></span><span aria-hidden="true" style="color:var(--mut,#888);font-size:20px">›</span></button>`}).join('')}</div>`:'<div class="empty">この学期の終わった科目はありません。</div>'}`;
+}
 function renderHome(){
   const key=s=>{const e=nextEx(s);return e?exDate(e).getTime():9e15+(s.createdAt||0)};
   const up=nonCert().flatMap(s=>exOf(s).filter(e=>exEnd(e)>new Date()).map(e=>({s,e}))).sort((a,b)=>exDate(a.e)-exDate(b.e));
@@ -1442,9 +1461,10 @@ function renderHome(){
     const ts=testsOf(s.id),n=ts.reduce((a,t)=>a+(t.questions||[]).length,0);
     if(s.prep)return `<button class="card" data-go="#s-${esc(s.id)}"><span class="mono" style="background:${esc(s.color||COLORS[0])}">${esc((s.name||'?')[0])}</span><b>${esc(s.name)}</b><span class="who">${tchr(s)}${s.term?' ・ '+esc(s.term):''}</span><span class="tag" style="align-self:flex-start">準備中</span></button>`;
     return `<button class="card" data-go="#s-${esc(s.id)}"><span class="mono" style="background:${esc(s.color||COLORS[0])}">${esc((s.name||'?')[0])}</span><b>${esc(s.name)}</b><span class="who tch">${tchr(s)}${s.term?' ・ '+esc(s.term):''}</span>${ne?`<span class="who nxt" style="display:flex;gap:8px;align-items:center">次のテスト ${esc(fmtEx(ne).split(' ')[0])} ${leftTag(ne)}</span>`:''}<span class="meta"><span>テスト ${ts.length}件</span><span>${n}問</span></span></button>`}).join('');
-  app.innerHTML=`${false?`<div class="exbox" id="intro" style="margin-bottom:20px"><h4>はじめての方へ</h4><p style="margin:6px 0 0;line-height:1.8">・登録やログインは不要です。そのまま使えます。<br>・点数・やりかけ・メモは<b>この端末のこのブラウザだけ</b>に保存されます（ほかの端末とは共有されません）。<br>・テストの日程は予想です。正式な日程は授業・manabaで確認してください。<br>・問題の編集や削除をしても、変わるのは自分の端末の中だけです。<br>・iPhoneはSafariの共有ボタン→「ホーム画面に追加」でアプリのように使えます。</p><div class="row" style="margin-top:10px"><button class="btn" id="introOk">わかった</button></div></div>`:''}${resumeHTML()}${todayHTML(up)}<h2>教科を選ぶ</h2><p class="lead hlead">テストが近い順に並んでいます。カードを開くと、その教科のテストで勉強できます。${nDone?`テストが終わった教科（${nDone}件）は<a href="#done">「完了済み」タブ</a>にあります。`:''}</p>
+  app.innerHTML=`${false?`<div class="exbox" id="intro" style="margin-bottom:20px"><h4>はじめての方へ</h4><p style="margin:6px 0 0;line-height:1.8">・登録やログインは不要です。そのまま使えます。<br>・点数・やりかけ・メモは<b>この端末のこのブラウザだけ</b>に保存されます（ほかの端末とは共有されません）。<br>・テストの日程は予想です。正式な日程は授業・manabaで確認してください。<br>・問題の編集や削除をしても、変わるのは自分の端末の中だけです。<br>・iPhoneはSafariの共有ボタン→「ホーム画面に追加」でアプリのように使えます。</p><div class="row" style="margin-top:10px"><button class="btn" id="introOk">わかった</button></div></div>`:''}${resumeHTML()}${todayHTML(up)}<h2>教科を選ぶ</h2><p class="lead hlead">テストが近い順に並んでいます。カードを開くと、その教科のテストで勉強できます。${nDone?`テストが終わった教科（${nDone}件）は<a href="#done">「完了済み」タブ</a>にあります。`:''}</p>${cards?'':`<p class="note" style="margin:0 0 12px">テストの予定がある教科は、今はありません。${nDone?'終わった教科は<a href="#done" style="color:var(--pri)">完了済み</a>にあります。':''}</p>`}
   <div class="grid hgrid">${cards}<button class="card add" id="addS">＋ 教科を追加</button></div>${certs().length?`<h3>資格の勉強</h3><div class="list"><button class="item" data-go="#cert" style="display:flex;gap:12px;align-items:center;text-align:left;width:100%;font:inherit;color:inherit;cursor:pointer"><span style="flex:1"><b>${certs().length}つの資格</b><br><span class="note">${certs().map(s=>esc(s.name)).join('・')}</span></span><span aria-hidden="true" style="color:var(--mut,#888);font-size:20px">›</span></button></div>`:''}`;
   const rt=document.getElementById('resTop');if(rt)rt.onclick=()=>resumeRun(rt.dataset.tid);
+  const rh=document.getElementById('resHide');if(rh)rh.onclick=()=>{lsSet('qsb-res-hide',String(Math.max(Date.now(),(lastProg()||{}).at||0)));render();toast('消しました。続きは、そのテストの画面から解けます')};
   const io=document.getElementById('introOk');if(io)io.onclick=()=>{lsSet('qsb-intro-ok','1');document.getElementById('intro')?.remove()};
   document.getElementById('addS').onclick=()=>{S.edit={kind:'subject',data:{name:'',teacher:'',term:'',color:COLORS[S.subjects.length%COLORS.length]}};render()};
 }
@@ -1489,7 +1509,7 @@ function renderSubject(sid){
   const items=ts.map(t=>{const st=stats(t.id),n=t.mock?mockTotal(t):(t.questions||[]).length;
     return `<button class="card" data-go="#t-${esc(t.id)}" style="min-height:0"><b>${esc(t.title)}</b>${byHTML(t)}${t.note?`<span class="who">${esc(t.note)}</span>`:''}
     <div><div class="bar"><i style="width:${st.best??0}%"></i></div><span class="meta"><span>${n}問${t.mock?'・'+t.mock.min+'分':''}・受験${st.at.length}回</span><span>${st.best==null?'未受験':'最高 '+st.best+'%'}</span></span></div></button>`}).join('');
-  app.innerHTML=`<p class="crumb">${s.cert?'<a href="#cert">資格の勉強</a>':'<a href="#home">教科一覧</a>'}</p><h2>${esc(s.name)}</h2><p class="lead">${tchr(s)}${s.term?' ・ '+esc(s.term):''}</p>${gradeHTML(s)}${s.note?`<p class="note" style="margin:-6px 0 14px">${esc(s.note)}</p>`:''}${certInfoHTML(s)}
+  app.innerHTML=`<p class="crumb"><a href="${upOf(s).h}">${upOf(s).l}</a></p><h2>${esc(s.name)}</h2><p class="lead">${tchr(s)}${s.term?' ・ '+esc(s.term):''}</p>${gradeHTML(s)}${s.note?`<p class="note" style="margin:-6px 0 14px">${esc(s.note)}</p>`:''}${certInfoHTML(s)}
   ${exOf(s).length?`<div class="exbox">${exOf(s).map(e=>`<h4 style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">${esc(e.title||'テスト')} ${leftTag(e)}${e.tentative?'<span class="tag">日程は予想</span>':''}</h4><p>${esc(fmtEx(e))}${e.room?' ・ '+esc(e.room):''}</p>${e.weight?`<p>配点：${esc(e.weight)}</p>`:''}${e.memo?`<p>${esc(e.memo)}</p>`:''}`).join('')}${(()=>{const pp=exOf(s).filter(e=>e.past&&test(e.past));return (notesOf(sid).length||pp.length)?`<div class="row" style="margin-top:10px">${notesOf(sid).length?`<button class="btn p" data-pr="1">このテストのまとめを印刷（A4両面）</button>`:''}${pp.map(e=>`<a class="btn p" href="#t-${esc(e.past)}">過去問を開く（${esc(test(e.past).title)}）</a>${e.pastPdf?`<button class="btn" data-ppdf="${esc(e.pastPdf)}" data-ppn="${esc(e.pastPdfName||'')}">過去問のPDFを印刷</button>`:''}`).join('')}</div>`:''})()}
     ${(()=>{const w=weakest(sid);const a=[];if(w.un.length)a.push(`まだ解いていないテストが <b>${w.un.length}件</b> あります（例：<a href="#t-${esc(w.un[0].id)}">${esc(w.un[0].title)}</a>）`);if(w.low)a.push(`いちばん点が低いのは <a href="#t-${esc(w.low.id)}">${esc(w.low.title)}</a>（最高 ${stats(w.low.id).best}%）`);if(w.wr)a.push(`間違えたまま残っている問題が <b>${w.wr}問</b> あります`);return a.length?`<p style="margin-top:10px"><b>次にやること</b></p>${a.map(x=>`<p>・${x}</p>`).join('')}`:''})()}</div>`:''}
 
@@ -1927,7 +1947,7 @@ function sideList(){const h=location.hash.slice(1),sl=document.getElementById('s
  const split=!S.run&&(h===''||h==='home'||h==='cert'||h.startsWith('s-')||h.startsWith('g-')||h.startsWith('t-'));document.body.classList.toggle('split',split);document.body.classList.toggle('home',split&&(h===''||h==='home'));if(!split){sl.innerHTML='';return}
  const cur=h.startsWith('s-')?h.slice(2):h.startsWith('g-')?h.slice(2,h.indexOf('~')):h.startsWith('t-')&&test(h.slice(2))?test(h.slice(2)).subjectId:'';
  const key=s=>{const e=nextEx(s);return e?exDate(e).getTime():9e15+(s.createdAt||0)};
- sl.innerHTML='<h3>教科</h3><div class="grid hgrid">'+nonCert().filter(s=>!isDone(s)).sort((a,b)=>key(a)-key(b)).map(s=>{const ne=nextEx(s);return `<button class="card${s.id===cur?' cur':''}" data-sgo="#s-${esc(s.id)}"><span class="mono" style="background:${esc(s.color||COLORS[0])}">${esc((s.name||'?')[0])}</span><b>${esc(s.name)}</b>${ne?`<span class="who nxt" style="display:flex;gap:6px;align-items:center">${esc(fmtEx(ne).split(' ')[0])} ${leftTag(ne)}</span>`:''}</button>`}).join('')+'</div>'+(certs().length?'<h3>資格の勉強</h3><div class="grid hgrid">'+certs().map(s=>`<button class="card${s.id===cur?' cur':''}" data-sgo="#s-${esc(s.id)}"><span class="mono" style="background:${esc(s.color||COLORS[0])}">${esc((s.name||'?')[0])}</span><b>${esc(s.name)}</b></button>`).join('')+'</div>':'');
+ sl.innerHTML=(nonCert().some(s=>!isDone(s))?'<h3>教科</h3>':'')+'<div class="grid hgrid">'+nonCert().filter(s=>!isDone(s)).sort((a,b)=>key(a)-key(b)).map(s=>{const ne=nextEx(s);return `<button class="card${s.id===cur?' cur':''}" data-sgo="#s-${esc(s.id)}"><span class="mono" style="background:${esc(s.color||COLORS[0])}">${esc((s.name||'?')[0])}</span><b>${esc(s.name)}</b>${ne?`<span class="who nxt" style="display:flex;gap:6px;align-items:center">${esc(fmtEx(ne).split(' ')[0])} ${leftTag(ne)}</span>`:''}</button>`}).join('')+'</div>'+(certs().length?'<h3>資格の勉強</h3><div class="grid hgrid">'+certs().map(s=>`<button class="card${s.id===cur?' cur':''}" data-sgo="#s-${esc(s.id)}"><span class="mono" style="background:${esc(s.color||COLORS[0])}">${esc((s.name||'?')[0])}</span><b>${esc(s.name)}</b></button>`).join('')+'</div>':'');
  sl.querySelectorAll('[data-sgo]').forEach(b=>b.onclick=()=>{if(location.hash===b.dataset.sgo)route();else location.hash=b.dataset.sgo})}
 
 document.addEventListener('keydown',e=>{
@@ -1962,7 +1982,8 @@ function chrome(){
   if(h.startsWith('upd-')){d=2;title='Ver.'+h.slice(4);bk='#ntf';bl='戻る'}
   else if(h.startsWith('ntfs-')){d=2;title='追加された内容';bk='#ntf';bl='お知らせ'}
   else if(TABN[h]){title=TABN[h];if(['move','ai','add','admin'].includes(h)){d=1;bk='#me';bl='マイページ'}if(h==='cert'){d=1;bk='#home';bl='教科'}}
-  else if(h.startsWith('s-')&&subj(h.slice(2))){const s0=subj(h.slice(2));d=s0.cert?2:1;title=s0.name;bk=s0.cert?'#cert':'#home';bl=s0.cert?'資格':'教科'}
+  else if(h.startsWith('s-')&&subj(h.slice(2))){const s0=subj(h.slice(2));d=s0.cert?2:1;title=s0.name;const u0=upOf(s0);if(u0.h!=='#home')d=2;bk=u0.h;bl=s0.cert?'資格':u0.h==='#home'?'教科':u0.l}
+  else if(h.startsWith('term-')){d=1;title=decodeURIComponent(h.slice(5));bk='#done';bl='完了済み'}
   else if(h.startsWith('g-')){const m=h.slice(2),k=m.indexOf('~'),sid=m.slice(0,k),P=decodeURIComponent(m.slice(k+1)).split(SEP).filter(Boolean),s=subj(sid);d=2;title=P[P.length-1]||'テスト';if(s&&P.length>1){bk=gLink(sid,P.slice(0,-1));bl=P[P.length-2]}else{bk=s?'#s-'+sid:'#home';bl=s?s.name:'教科'}}
   else if(h.startsWith('w-')&&subj(h.slice(2))){d=2;title='単元ごとの正答率';bk='#s-'+h.slice(2);bl=subj(h.slice(2)).name}
   else if(h.startsWith('t-')&&test(h.slice(2))){const t=test(h.slice(2)),s=subj(t.subjectId);d=3;title=t.title||'テスト';let TP=[];try{TP=t.id.startsWith('grp_')?decodeURIComponent(t.id.slice(t.id.indexOf('~')+1)).split(SEP).filter(Boolean):t.all?[]:pathOf(t)}catch(e){}
