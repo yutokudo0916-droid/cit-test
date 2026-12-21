@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="app-ver" content="942478f6c7">
+<meta name="app-ver" content="4e8e8887a9">
 <title>小テスト勉強帳</title><link rel="apple-touch-startup-image" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/splash-1170x2532.png">
 <link rel="apple-touch-startup-image" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/splash-1179x2556.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=3"><link rel="icon" type="image/png" href="/favicon.png?v=3"><link rel="manifest" href="/manifest.json?v=3"><meta name="apple-mobile-web-app-title" content="勉強帳"><meta name="theme-color" content="#0031d8">
@@ -660,8 +660,8 @@ function renderFind(){
     out.innerHTML=(sH||hitsN.length||hitsQ.length)?`${sH}${hitsN.length?`<h3${sH?'':' style="margin-top:0"'}>まとめ（${hitsN.length}）</h3>${hitsN.slice(0,30).map(h=>`<button class="hit" data-hn="${esc(h.n.id)}"><small>${esc(subj(h.n.subjectId).name)} ／ ${esc(h.n.title)}</small>${near(h)}${hl(h.L,terms)}</button>`).join('')}`:''}${hitsQ.length?`<h3>問題（${hitsQ.length}）</h3>${hitsQ.slice(0,50).map(h=>`<button class="hit" data-hq="${esc(h.t.id+'|'+h.x.id)}"><small>${esc(subj(h.t.subjectId).name)} ／ ${esc(h.t.title)}</small>${near(h)}${hl(h.txt,terms)}<br><span class="note">答え：${esc(ansText(h.x).slice(0,120))}</span></button>`).join('')}`:''}`:!YOMI&&raw.some(isHira)?'<div class="empty">読みを調べています…</div>':S.fsub&&allN?`<div class="empty">${esc(subj(S.fsub).name)}では見つかりませんでした。<div style="margin-top:12px"><button class="btn" id="fsAll">すべての科目で見る（${allN}件）</button></div></div>`:'<div class="empty">見つかりませんでした。言葉を短くするか、減らしてみてください。</div>';
     const fa=document.getElementById('fsAll');if(fa)fa.onclick=()=>pickS('');
     const HLT=[...new Set([...raw,...terms])];
-    out.querySelectorAll('[data-hn]').forEach(b=>b.onclick=()=>{const n=S.notes.find(x=>x.id===b.dataset.hn);S.hl={q:q.value.trim(),terms:HLT};S.edit={kind:'noteview',data:n,from:'find'};render();window.scrollTo(0,0)});
-    out.querySelectorAll('[data-hq]').forEach(b=>b.onclick=()=>{const [t,id]=b.dataset.hq.split('|');S.hl={q:q.value.trim(),terms:HLT};S.edit={kind:'qview',t,q:id};render();window.scrollTo(0,0)})};
+    out.querySelectorAll('[data-hn]').forEach(b=>b.onclick=()=>{const n=S.notes.find(x=>x.id===b.dataset.hn);S.hl={q:q.value.trim(),terms:HLT};S.edit={kind:'noteview',data:n,from:'find'};q.blur();render();window.scrollTo(0,0)});
+    out.querySelectorAll('[data-hq]').forEach(b=>b.onclick=()=>{const [t,id]=b.dataset.hq.split('|');S.hl={q:q.value.trim(),terms:HLT};S.edit={kind:'qview',t,q:id};q.blur();render();window.scrollTo(0,0)})};
   q.oninput=()=>{clearTimeout(q._h);if(q.value.trim())document.getElementById('fsp').hidden=false;q._h=setTimeout(run,200)};run();{const c=fsb.querySelector('.on');if(c&&S.fsub)fsb.scrollLeft=c.offsetLeft-fsb.offsetLeft-16}q.focus({preventScroll:true});
 }
 const b64e=u=>{let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode(...u.subarray(i,i+32768));return btoa(s)};
@@ -1072,6 +1072,7 @@ function ntfDot(){const b=document.getElementById('bell');if(!b)return;const rd=
   b.classList.toggle('on',un);b.classList.toggle('cur',location.hash==='#ntf');b.setAttribute('aria-label',un?'お知らせ（未読あり）':'お知らせ');updBadge()}
 function ntfWhen(at){if(!at)return '';const d=Math.floor((Date.now()+9*36e5)/NTF_DAY)-Math.floor((at+9*36e5)/NTF_DAY);if(d<=0)return '今日';if(d===1)return '昨日';if(d<7)return d+'日前';const x=new Date(at+9*36e5);return (x.getUTCMonth()+1)+'/'+x.getUTCDate()}
 const UPD_INFO={
+'教科の追加や編集の画面に、戻るボタンが出ていなかったのを修正':[['スマホで、教科の追加・編集、テストやまとめの編集、勉強資料PDF、まとめテストを作る画面にも、左上に「戻る」が出るようにしました'],['左上の「戻る」を押します。書きかけの内容があるときは、消してよいか確認が出ます'],['ホームを開く','#home']],
 '「苦手まとめ」（全教科）をなくしてホームをすっきり':[['全教科の間違えた問題をまとめて解く「苦手まとめ」をなくしました'],['間違えた問題は、それぞれのテストの「間違えた問題だけ」や、教科のページの「間違えた問題まとめ」から解き直せます'],['ホームを開く','#home']],
 '検索で、科目のボタンを押してその科目だけに絞れるように':[['検索欄の下に科目のボタンが並び、押すとその科目のまとめと問題だけが出るようにしました','ボタンの数字は、その科目で見つかった件数です'],['検索欄に用語を打って、科目のボタンを押します（横に動かすとほかの科目も出ます）','「すべて」か、同じボタンをもう一度押すと元に戻ります'],['検索を開く','#find']],
 '検索で科目名・先生の名前も探せる。科目名と用語を組み合わせて絞り込みも':[['検索で科目名や先生の名前を入れると、いちばん上に「科目」が出て、そのまま科目のページを開けるようにしました','「微積」のような略した名前や、ひらがなでも探せます','「憲法 平等」のように科目名と用語を並べると、その科目の中から探せます'],['検索欄に科目名・先生の名前を打ちます','科目をしぼりたいときは、科目名のあとに空白を入れて用語を打ちます'],['検索を開く','#find']],
@@ -1263,8 +1264,9 @@ function renderMe(){
   const ex=document.getElementById('expW');if(ex)ex.onclick=exportStandalone;
 }
 
-const APP_VERSION='1.55.1';
+const APP_VERSION='1.55.2';
 const CHANGELOG=[
+  ['1.55.2','12/21','教科の追加や編集の画面に、戻るボタンが出ていなかったのを修正'],
   ['1.55.1','12/21','「苦手まとめ」（全教科）をなくしてホームをすっきり'],
   ['1.55.0','12/21','検索で、科目のボタンを押してその科目だけに絞れるように'],
   ['1.54.0','12/21','検索で科目名・先生の名前も探せる。科目名と用語を組み合わせて絞り込みも'],
@@ -1967,8 +1969,8 @@ function chrome(){
     if(s&&TP.length&&!t.id.startsWith('grp_')){bk=gLink(s.id,TP);bl=TP[TP.length-1]}else if(s&&TP.length>1){bk=gLink(s.id,TP.slice(0,-1));bl=TP[TP.length-2]}else{bk=s?'#s-'+s.id:'#home';bl=s?s.name:'教科'}}
   if(S.run){const t=test(S.run.tid);d=4;key+='|run';title=t?t.title:'テスト';bk=location.hash||'#home';bl='戻る'}
   else if(S.edit){const k=S.edit.kind,view=k==='noteview'||k==='qview';d+=1;key+='|e-'+k;
-    title={noteview:(S.edit.data&&S.edit.data.title)||'まとめ',qview:'問題',subject:'教科の編集',test:'テストの編集',note:'まとめの編集',print:'勉強資料PDF',combo:'まとめテストを作る'}[k]||'編集';
-    bk=view?(location.hash||'#home'):null;bl='戻る'}
+    title={noteview:(S.edit.data&&S.edit.data.title)||'まとめ',qview:'問題',subject:S.edit.data&&!S.edit.data.id?'教科を追加':'教科の編集',test:S.edit.data&&!S.edit.data.id?'テストを追加':'テストの編集',note:S.edit.data&&!S.edit.data.id?'まとめを追加':'まとめの編集',print:'勉強資料PDF',combo:'まとめテストを作る'}[k]||'編集';
+    bk=location.hash||'#home';bl='戻る'}
   document.body.classList.toggle('focus',!!S.run||(!!S.edit&&!['noteview','qview'].includes(S.edit.kind)));
   const b=document.getElementById('bk'),t=document.getElementById('ttl');
   if(t)t.textContent=title;setTimeout(setupLarge,0);
@@ -1977,7 +1979,11 @@ function chrome(){
     if(dir){app.classList.remove('nv-push','nv-pop','nv-fade');void app.offsetWidth;app.classList.add('nv-'+dir)}}
 }
 app.addEventListener('animationend',()=>app.classList.remove('nv-push','nv-pop','nv-fade'));
-document.getElementById('bk')?.addEventListener('click',e=>{const b=e.currentTarget;if(b.getAttribute('href')===location.hash){e.preventDefault();S.run=null;S.edit=null;route()}});
+// 編集中の「戻る」＝キャンセル。書きかけがあれば確認する
+const markDirty=e=>{if(S.edit&&['subject','test','note'].includes(S.edit.kind)&&(e.type!=='click'||e.target.closest('[data-c],#gadd,#gfill,[data-gd],#addMc,#addWr,#addSy,[data-act=del],[data-act=imgdel]')))S.edit.dirty=true};
+['input','change','click'].forEach(k=>app.addEventListener(k,markDirty,true));
+async function editBack(){if(document.getElementById('dlg').open)return;const E=S.edit;if(E.dirty&&!await ask('保存していない内容は消えます。戻りますか？','戻る'))return;if(S.edit!==E)return;const c=document.getElementById('cancel');if(c)c.click();else{S.edit=null;render()}window.scrollTo(0,0)}
+document.getElementById('bk')?.addEventListener('click',e=>{const b=e.currentTarget;if(S.edit&&!S.run){e.preventDefault();e.stopPropagation();editBack();return}if(b.getAttribute('href')===location.hash){e.preventDefault();S.run=null;S.edit=null;route()}});
 document.getElementById('tabbar')?.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(a&&a.getAttribute('href')===location.hash){e.preventDefault();route()}});
 (()=>{if(!matchMedia('(display-mode:standalone)').matches)return;let x0=null,y0=0;
   addEventListener('touchstart',e=>{const t=e.touches[0];x0=(t.clientX<22&&e.touches.length===1)?t.clientX:null;y0=t.clientY},{passive:true});
