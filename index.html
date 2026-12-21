@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="app-ver" content="40f6734b92">
+<meta name="app-ver" content="942478f6c7">
 <title>小テスト勉強帳</title><link rel="apple-touch-startup-image" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/splash-1170x2532.png">
 <link rel="apple-touch-startup-image" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/splash-1179x2556.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=3"><link rel="icon" type="image/png" href="/favicon.png?v=3"><link rel="manifest" href="/manifest.json?v=3"><meta name="apple-mobile-web-app-title" content="勉強帳"><meta name="theme-color" content="#0031d8">
@@ -455,7 +455,6 @@ function bindGsel(t){const box=app.querySelector('.gsel');if(!box)return;box.add
 const merged=(id,sid,ts,title,note)=>({id,subjectId:sid,all:true,title,note,questions:ts.flatMap(t=>(t.questions||[]).filter(q=>!isDup(q,ts)).map(q=>({...q,id:t.id+'|'+q.id,q:'〔'+t.title+'〕\n'+q.q})))});
 const test=id=>{id=String(id);{const T0=S.tests.find(x=>x.id===id);if(T0&&T0.mock)return mockTest(T0)}if(id.startsWith('grp_')){const m=id.slice(4),i=m.indexOf('~');const sid=m.slice(0,i),g=decodeURIComponent(m.slice(i+1));if(!subj(sid))return null;const P=g.split(SEP).filter(Boolean);const all=under(sid,P);if(!all.length)return null;const ex=gEx(id);let ts=all.filter(t=>!ex.includes(t.id));if(!ts.length)ts=all;const o=merged(id,sid,ts,P[P.length-1]+'（まとめて）','「'+P.join(' ／ ')+'」のテスト'+(ts.length<all.length?all.length+'件中'+ts.length+'件':ts.length+'件')+'から出題');o.gAll=all;o.gP=P;return o}
 if(id.startsWith('cmb_')){const m=id.slice(4),i=m.indexOf('~');const sid=m.slice(0,i);if(!subj(sid))return null;const ts=m.slice(i+1).split('.').map(x=>S.tests.find(t=>t.id===x)).filter(Boolean);if(!ts.length)return null;return merged(id,sid,ts,'まとめテスト（'+ts.length+'件）',ts.map(t=>t.title).join('・'))}
-if(id==='wrg_all'){const qs=S.subjects.flatMap(s=>testsOf(s.id).flatMap(t=>{const w=stats(t.id).wrong;return (t.questions||[]).filter(q=>w.includes(q.id)).map(q=>({...q,id:t.id+'|'+q.id,q:'〔'+s.name+'・'+t.title+'〕\n'+q.q}))}));if(!qs.length)return null;return{id,subjectId:'',all:true,title:'苦手まとめ（全教科）',note:'全部の教科で、間違えたまま残っている問題（正解すると元のテストからも消えます）',questions:qs}}
 if(id.startsWith('wrg_')){const sid=id.slice(4);if(!subj(sid))return null;const qs=testsOf(sid).flatMap(t=>{const w=stats(t.id).wrong;return (t.questions||[]).filter(q=>w.includes(q.id)).map(q=>({...q,id:t.id+'|'+q.id,q:'〔'+t.title+'〕\n'+q.q}))});if(!qs.length)return null;return{id,subjectId:sid,all:true,title:'間違えた問題まとめ',note:'この教科で間違えたまま残っている問題（正解すると元のテストからも消えます）',questions:qs}}
 if(id.startsWith('nte_')){const n=(S.notes||[]).find(x=>x.id===id.slice(4));if(!n||!subj(n.subjectId))return null;const ts=noteTests(n);if(!ts.length)return null;return merged(id,n.subjectId,ts,'「'+n.title+'」の問題','この勉強資料に対応するテスト'+ts.length+'件から出題（'+ts.map(t=>t.title).join('・')+'）')}
 if(id.startsWith('all_')){const sid=id.slice(4);if(!subj(sid))return null;const ts=testsOf(sid);return{id,subjectId:sid,all:true,title:'教科まるごとテスト',note:'この教科の全テスト（'+ts.length+'件）から出題',questions:ts.flatMap(t=>(t.questions||[]).filter(q=>!isDup(q,ts)).map(q=>({...q,id:t.id+'|'+q.id,q:'〔'+t.title+'〕\n'+q.q})))}}return S.tests.find(t=>t.id===id)};
@@ -529,8 +528,6 @@ function render(){
 
 const autoNext=()=>lsGet('qsb-auto')==='1';
 function lastProg(){const ps=Object.values(S.prog||{}).filter(p=>p&&p.tid&&p.qids&&p.qids.length).sort((a,b)=>(b.at||0)-(a.at||0));for(const p of ps){if(progOf(p.tid)&&test(p.tid))return p}return null}
-function weakAllHTML(){const t=test('wrg_all');if(!t)return '';const by={};t.questions.forEach(q=>{const tid=String(q.id).split('|')[0],x=S.tests.find(y=>y.id===tid),sn=x&&subj(x.subjectId)?subj(x.subjectId).name:'';by[sn]=(by[sn]||0)+1});
-  return `<h3 style="margin-top:0">苦手まとめ</h3><div class="list" style="margin-bottom:20px"><div class="item"><b>全教科の間違えた問題 ${t.questions.length}問</b><p class="note" style="margin:4px 0 12px">${Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([k,v])=>esc(k)+' '+v+'問').join(' ・ ')}</p><div class="row"><a class="btn p" href="#t-wrg_all">まとめて解き直す</a></div></div></div>`}
 function resumeHTML(){const p=lastProg();if(!p)return '';const t=test(p.tid),s=subj(t.subjectId),n=p.qids.length,done=(p.ans||[]).length,ok=(p.ans||[]).filter(a=>a.ok).length;
   return `<h3 style="margin-top:0">続きから解く</h3><div class="list" style="margin-bottom:20px"><div class="item"><b>${esc(t.title)}</b><p class="note" style="margin:4px 0 12px">${s?esc(s.name)+' ・ ':''}${p.mode==='wrong'?'解き直し':'クイズ'} ${Math.min(p.i+1,n)}問目／${n}問（ここまで ${ok}/${done} 正解）・ ${fmt(p.at)}</p><div class="row"><button class="btn p" id="resTop" data-tid="${esc(p.tid)}">続きから</button></div></div></div>`}
 function todayHTML(up){
@@ -1075,6 +1072,7 @@ function ntfDot(){const b=document.getElementById('bell');if(!b)return;const rd=
   b.classList.toggle('on',un);b.classList.toggle('cur',location.hash==='#ntf');b.setAttribute('aria-label',un?'お知らせ（未読あり）':'お知らせ');updBadge()}
 function ntfWhen(at){if(!at)return '';const d=Math.floor((Date.now()+9*36e5)/NTF_DAY)-Math.floor((at+9*36e5)/NTF_DAY);if(d<=0)return '今日';if(d===1)return '昨日';if(d<7)return d+'日前';const x=new Date(at+9*36e5);return (x.getUTCMonth()+1)+'/'+x.getUTCDate()}
 const UPD_INFO={
+'「苦手まとめ」（全教科）をなくしてホームをすっきり':[['全教科の間違えた問題をまとめて解く「苦手まとめ」をなくしました'],['間違えた問題は、それぞれのテストの「間違えた問題だけ」や、教科のページの「間違えた問題まとめ」から解き直せます'],['ホームを開く','#home']],
 '検索で、科目のボタンを押してその科目だけに絞れるように':[['検索欄の下に科目のボタンが並び、押すとその科目のまとめと問題だけが出るようにしました','ボタンの数字は、その科目で見つかった件数です'],['検索欄に用語を打って、科目のボタンを押します（横に動かすとほかの科目も出ます）','「すべて」か、同じボタンをもう一度押すと元に戻ります'],['検索を開く','#find']],
 '検索で科目名・先生の名前も探せる。科目名と用語を組み合わせて絞り込みも':[['検索で科目名や先生の名前を入れると、いちばん上に「科目」が出て、そのまま科目のページを開けるようにしました','「微積」のような略した名前や、ひらがなでも探せます','「憲法 平等」のように科目名と用語を並べると、その科目の中から探せます'],['検索欄に科目名・先生の名前を打ちます','科目をしぼりたいときは、科目名のあとに空白を入れて用語を打ちます'],['検索を開く','#find']],
 '資格の勉強をまとめる場所を追加':[['期末テストの教科とは別に「資格の勉強」の場所を作り、G検定・基本情報技術者試験・統計検定2級・TOEIC単語をまとめました','資格の試験日は、ホームのテストの予定・カレンダー・お知らせには出しません','教科の編集で「資格の勉強に入れる」にすると、自分で作った教科も資格の場所に移せます'],['ホームのいちばん下の「資格の勉強」から開きます','パソコンでは左の一覧の下にも並びます'],['資格の勉強を開く','#cert']],
@@ -1101,7 +1099,7 @@ const UPD_INFO={
  ['ホーム画面に追加したアプリで、電波があるときに一度開いておけば使えます','マイページの「オフライン」の欄で、今の状態と送信待ちの件数がわかります'],['マイページを開く','#me']],
 '全教科の間違えた問題をまとめて解ける「苦手まとめ」。問題中に左右スワイプで前後の問題へ':[
  ['ホームの「続きから解く」の下に「苦手まとめ」を作りました。全教科の、まだ間違えたままの問題をまとめて解き直せます','問題を解いている間に、左右にスワイプして前後の問題へ移れるようになりました'],
- ['ホームの「苦手まとめ」→「まとめて解き直す」','問題中は左にスワイプで次へ、右にスワイプで前の問題へ（答える前は次へ進めません）','パソコンではキーボードの ← でも前の問題に戻れます'],['ホームを開く','#home']],
+ ['（「苦手まとめ」は12/21になくしました）','問題中は左にスワイプで次へ、右にスワイプで前の問題へ（答える前は次へ進めません）','パソコンではキーボードの ← でも前の問題に戻れます'],['ホームを開く','#home']],
 '「この範囲をまとめて解く」で、出題するテストを選べるように':[
  ['「この範囲をまとめて解く」で、どのテストから出題するかを選べるようになりました','外したテストは端末が覚えておくので、次に開いたときもそのままです'],
  ['範囲の画面で「出題する範囲を選ぶ」を開き、チェックを付けたり外したりします','下の範囲ごとにまとめてチェックすることもできます'],['教科を開く','#home']],
@@ -1265,8 +1263,9 @@ function renderMe(){
   const ex=document.getElementById('expW');if(ex)ex.onclick=exportStandalone;
 }
 
-const APP_VERSION='1.55.0';
+const APP_VERSION='1.55.1';
 const CHANGELOG=[
+  ['1.55.1','12/21','「苦手まとめ」（全教科）をなくしてホームをすっきり'],
   ['1.55.0','12/21','検索で、科目のボタンを押してその科目だけに絞れるように'],
   ['1.54.0','12/21','検索で科目名・先生の名前も探せる。科目名と用語を組み合わせて絞り込みも'],
   ['1.53.0','12/20','資格の勉強をまとめる場所を追加'],
@@ -1441,7 +1440,7 @@ function renderHome(){
     const ts=testsOf(s.id),n=ts.reduce((a,t)=>a+(t.questions||[]).length,0);
     if(s.prep)return `<button class="card" data-go="#s-${esc(s.id)}"><span class="mono" style="background:${esc(s.color||COLORS[0])}">${esc((s.name||'?')[0])}</span><b>${esc(s.name)}</b><span class="who">${tchr(s)}${s.term?' ・ '+esc(s.term):''}</span><span class="tag" style="align-self:flex-start">準備中</span></button>`;
     return `<button class="card" data-go="#s-${esc(s.id)}"><span class="mono" style="background:${esc(s.color||COLORS[0])}">${esc((s.name||'?')[0])}</span><b>${esc(s.name)}</b><span class="who tch">${tchr(s)}${s.term?' ・ '+esc(s.term):''}</span>${ne?`<span class="who nxt" style="display:flex;gap:8px;align-items:center">次のテスト ${esc(fmtEx(ne).split(' ')[0])} ${leftTag(ne)}</span>`:''}<span class="meta"><span>テスト ${ts.length}件</span><span>${n}問</span></span></button>`}).join('');
-  app.innerHTML=`${false?`<div class="exbox" id="intro" style="margin-bottom:20px"><h4>はじめての方へ</h4><p style="margin:6px 0 0;line-height:1.8">・登録やログインは不要です。そのまま使えます。<br>・点数・やりかけ・メモは<b>この端末のこのブラウザだけ</b>に保存されます（ほかの端末とは共有されません）。<br>・テストの日程は予想です。正式な日程は授業・manabaで確認してください。<br>・問題の編集や削除をしても、変わるのは自分の端末の中だけです。<br>・iPhoneはSafariの共有ボタン→「ホーム画面に追加」でアプリのように使えます。</p><div class="row" style="margin-top:10px"><button class="btn" id="introOk">わかった</button></div></div>`:''}${resumeHTML()}${weakAllHTML()}${todayHTML(up)}<h2>教科を選ぶ</h2><p class="lead hlead">テストが近い順に並んでいます。カードを開くと、その教科のテストで勉強できます。${nDone?`テストが終わった教科（${nDone}件）は<a href="#done">「完了済み」タブ</a>にあります。`:''}</p>
+  app.innerHTML=`${false?`<div class="exbox" id="intro" style="margin-bottom:20px"><h4>はじめての方へ</h4><p style="margin:6px 0 0;line-height:1.8">・登録やログインは不要です。そのまま使えます。<br>・点数・やりかけ・メモは<b>この端末のこのブラウザだけ</b>に保存されます（ほかの端末とは共有されません）。<br>・テストの日程は予想です。正式な日程は授業・manabaで確認してください。<br>・問題の編集や削除をしても、変わるのは自分の端末の中だけです。<br>・iPhoneはSafariの共有ボタン→「ホーム画面に追加」でアプリのように使えます。</p><div class="row" style="margin-top:10px"><button class="btn" id="introOk">わかった</button></div></div>`:''}${resumeHTML()}${todayHTML(up)}<h2>教科を選ぶ</h2><p class="lead hlead">テストが近い順に並んでいます。カードを開くと、その教科のテストで勉強できます。${nDone?`テストが終わった教科（${nDone}件）は<a href="#done">「完了済み」タブ</a>にあります。`:''}</p>
   <div class="grid hgrid">${cards}<button class="card add" id="addS">＋ 教科を追加</button></div>${certs().length?`<h3>資格の勉強</h3><div class="list"><button class="item" data-go="#cert" style="display:flex;gap:12px;align-items:center;text-align:left;width:100%;font:inherit;color:inherit;cursor:pointer"><span style="flex:1"><b>${certs().length}つの資格</b><br><span class="note">${certs().map(s=>esc(s.name)).join('・')}</span></span><span aria-hidden="true" style="color:var(--mut,#888);font-size:20px">›</span></button></div>`:''}`;
   const rt=document.getElementById('resTop');if(rt)rt.onclick=()=>resumeRun(rt.dataset.tid);
   const io=document.getElementById('introOk');if(io)io.onclick=()=>{lsSet('qsb-intro-ok','1');document.getElementById('intro')?.remove()};
