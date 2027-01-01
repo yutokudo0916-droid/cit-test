@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="app-ver" content="fb6f1a6c83">
+<meta name="app-ver" content="de9caf9763">
 <title>小テスト勉強帳</title><link rel="apple-touch-startup-image" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/splash-1170x2532.png?v=4">
 <link rel="apple-touch-startup-image" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/splash-1179x2556.png?v=4">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=4"><link rel="icon" type="image/png" href="/favicon.png?v=4"><link rel="manifest" href="/manifest.json?v=4"><meta name="apple-mobile-web-app-title" content="勉強帳"><meta name="theme-color" content="#0031d8">
@@ -688,21 +688,53 @@ async function packCode(obj){const raw=new TextEncoder().encode(JSON.stringify(o
 async function unpackCode(code){code=code.replace(/\s+/g,'');const m=code.match(/^QSB([01]):(.+)$/);if(!m)throw new Error('form');let u=b64d(m[2]);
   if(m[1]==='1'){u=new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer())}
   return JSON.parse(new TextDecoder().decode(u))}
+// 引き継ぐ中身：点数・間違い・やりかけ・メモ・勉強の記録・1問ごとの記録・自分で追加した教科やテスト
+function moveData(){const d={v:1,at:Date.now(),res:S.res,memos:S.memos,prog:S.prog||{},log:logGet(),since:LOGSINCE,qs:qsGet(),name:lsGet('qsb-name')||''};
+  const sd=window.__SEED__;if(sd){const has=k=>new Set((sd[k]||[]).map(x=>x.id)),A=has('subjects'),B=has('tests'),C=has('notes');
+    const tests=S.tests.filter(t=>!B.has(t.id)&&!t.id.startsWith('p_')),notes=S.notes.filter(n=>!C.has(n.id));
+    const subjects=S.subjects.filter(x=>!A.has(x.id)&&(tests.some(t=>t.subjectId===x.id)||notes.some(n=>n.subjectId===x.id)||!S.tests.some(t=>t.subjectId===x.id)));
+    d.own={subjects,tests,notes}}
+  return d}
+async function moveLoad(d){
+  if(!d||typeof d!=='object'||d.kind||!d.res)throw new Error('kind');
+  let n=0;const U='data/users/'+S.uid,okId=x=>x&&/^[\w-]+$/.test(x.id||'');
+  const own=d.own||{},map={};
+  for(const x of (own.subjects||[]).filter(okId)){if(subj(x.id))continue;const same=S.subjects.find(y=>y.name===x.name&&(y.teacher||'')===(x.teacher||''));if(same){map[x.id]=same.id;continue}
+    const {id,...v}=x;if(!/^#[0-9a-f]{3,8}$/i.test(v.color||''))v.color=COLORS[0];await S.db.doc('subjects/'+id).set(v);n++}
+  for(const [col,arr,cur] of [['tests',own.tests,S.tests],['notes',own.notes,S.notes]])for(const x of (arr||[]).filter(okId)){if(cur.some(y=>y.id===x.id))continue;
+    const {id,...v}=x;v.subjectId=map[v.subjectId]||v.subjectId;if(col==='tests')ntfMine(id);await S.db.doc(col+'/'+id).set(v);n++}
+  for(const [tid,r] of Object.entries(d.res||{})){const p=S.res[tid]||{};const seen=new Set();const at=[...(p.attempts||[]),...(r.attempts||[])].filter(a=>{const k=a.at+'_'+a.score+'_'+a.total;if(seen.has(k))return false;seen.add(k);return true}).sort((a,b)=>a.at-b.at).slice(-40);
+    const w=[...new Set([...(p.wrong||[]),...(r.wrong||[])])];await S.db.collection(U).doc(tid).set({attempts:at,wrong:w});S.res[tid]={attempts:at,wrong:w};n++}
+  for(const [sid,m] of Object.entries(d.memos||{})){if(!m||!m.text)continue;const c=S.memos[sid];if(!c||(m.updatedAt||0)>(c.updatedAt||0)){await S.db.collection(U+'/lists/memos').doc(sid).set(m);S.memos[sid]=m;n++}}
+  for(const [k,p] of Object.entries(d.prog||{})){const c=(S.prog||{})[k];if(!c||(p.at||0)>(c.at||0)){await S.db.collection(U+'/lists/progress').doc(k).set(p);n++}}
+  // 同じ日・同じ問題は多いほうを残す（2回読み込んでも増えない）
+  if(d.log&&typeof d.log==='object'){const L=logGet();for(const [k,v] of Object.entries(d.log)){const a=+(v&&v.n)||0;if(/^\d{4}-\d\d-\d\d$/.test(k)&&a>((L[k]&&L[k].n)||0))L[k]={n:a,c:Math.min(a,+v.c||0)}}logSave();if(+d.since&&+d.since<LOGSINCE){LOGSINCE=+d.since;lsSet('qsb-log-since',String(LOGSINCE))}}
+  if(d.qs&&typeof d.qs==='object'){const Q=qsGet();for(const [k,v] of Object.entries(d.qs))if(Array.isArray(v)&&+v[0]>((Q[k]&&Q[k][0])||0))Q[k]=v.slice(0,3).map(Number);lsSet(QSK,JSON.stringify(Q))}
+  if(d.name&&!lsGet('qsb-name'))lsSet('qsb-name',String(d.name).slice(0,40));
+  // 端末の空きが足りないと保存が黙って失敗するので、書けたか確かめる
+  if(window.__STANDALONE__){const st=(JSON.parse(localStorage.getItem('qsb-db-v1')||'{}'))[U]||{};if(Object.keys(d.res).some(k=>!st[k]||(st[k].attempts||[]).length<(S.res[k].attempts||[]).length))throw new Error('full')}
+  return n}
 function renderMove(){
   const nRes=Object.keys(S.res).length,nMemo=Object.values(S.memos).filter(m=>m&&m.text).length;
-  app.innerHTML=`<p class="crumb"><a href="#me">マイページ</a></p><h2>記録の引き継ぎ</h2><p class="lead">点数・間違えた問題・やりかけ・授業メモを、ほかの端末（スマホ⇔パソコンなど）に移せます。</p>
-  <div class="list"><div class="item"><h4>① この端末の記録をコピー</h4><p class="note" style="margin:4px 0 12px">テスト${nRes}件の記録・メモ${nMemo}件が入ります。コードをLINEのKeepやメモで、もう1台に送ってください。</p><div class="row"><button class="btn p" id="mkCode">引き継ぎコードを作ってコピー</button></div><textarea id="mvOut" readonly style="margin-top:10px;min-height:80px;font-size:12px;display:none"></textarea></div>
-  <div class="item"><h4>② ほかの端末の記録を読み込む</h4><p class="note" style="margin:4px 0 12px">コードを貼り付けて「読み込む」を押すと、この端末の記録と合わさります（消えることはありません）。</p><textarea id="mvIn" placeholder="QSB1:… で始まるコードを貼り付け" style="min-height:80px;font-size:12px"></textarea><div class="row" style="margin-top:10px"><button class="btn p" id="ldCode">読み込む</button></div></div></div>`;
-  document.getElementById('mkCode').onclick=async()=>{const code=await packCode({v:1,at:Date.now(),res:S.res,memos:S.memos,prog:S.prog||{}});const o=document.getElementById('mvOut');o.style.display='';o.value=code;o.select();
-    try{await navigator.clipboard.writeText(code);toast('コピーしました（'+code.length+'文字）')}catch(e){toast('下の欄を長押ししてコピーしてください')}};
-  document.getElementById('ldCode').onclick=async()=>{const v=document.getElementById('mvIn').value.trim();if(!v)return toast('コードを貼り付けてください');let d;try{d=await unpackCode(v)}catch(e){return toast('コードが正しくありません。全部コピーできているか確認してください')}
-    let n=0;const U='data/users/'+S.uid;
-    try{
-      for(const [tid,r] of Object.entries(d.res||{})){const p=S.res[tid]||{};const seen=new Set();const at=[...(p.attempts||[]),...(r.attempts||[])].filter(a=>{const k=a.at+'_'+a.score+'_'+a.total;if(seen.has(k))return false;seen.add(k);return true}).sort((a,b)=>a.at-b.at).slice(-40);
-        const w=[...new Set([...(p.wrong||[]),...(r.wrong||[])])];await S.db.collection(U).doc(tid).set({attempts:at,wrong:w});S.res[tid]={attempts:at,wrong:w};n++}
-      for(const [sid,m] of Object.entries(d.memos||{})){if(!m||!m.text)continue;const c=S.memos[sid];if(!c||(m.updatedAt||0)>(c.updatedAt||0)){await S.db.collection(U+'/lists/memos').doc(sid).set(m);S.memos[sid]=m;n++}}
-      for(const [k,p] of Object.entries(d.prog||{})){const c=(S.prog||{})[k];if(!c||(p.at||0)>(c.at||0)){await S.db.collection(U+'/lists/progress').doc(k).set(p);n++}}
-      toast('読み込みました（'+n+'件）');location.hash='#home'}catch(e){toast('読み込みの途中で失敗しました')}};
+  app.innerHTML=`<p class="crumb"><a href="#me">マイページ</a></p><h2>記録の引き継ぎ</h2><p class="lead">点数・間違えた問題・やりかけ・授業メモ・勉強の記録・自分で追加したテストを、ほかの端末や、追加し直したアプリに移せます。</p>
+  <div class="list"><div class="item"><h4>① この端末の記録を保存</h4><p class="note" style="margin:4px 0 12px">テスト${nRes}件の記録・メモ${nMemo}件が、1つのファイルに全部入ります。「ファイル」に保存するか、LINEなどで移す先の端末に送ってください。</p><div class="row"><button class="btn p" id="mvSave" disabled>ファイルに保存・送る</button></div>
+  <details style="margin-top:12px"><summary style="cursor:pointer;color:var(--pri);min-height:36px">コードをコピーして移す</summary><p class="note" id="mvLen" style="margin:4px 0 10px"></p><div class="row"><button class="btn" id="mkCode" disabled>コードを全部コピー</button></div><textarea id="mvOut" readonly aria-label="引き継ぎコード" style="margin-top:10px;min-height:80px;font-size:12px"></textarea></details></div>
+  <div class="item"><h4>② 保存した記録を読み込む</h4><p class="note" style="margin:4px 0 12px">移す先のアプリで、この画面を開いて読み込みます。今ある記録と合わさります（消えることはありません）。</p><div class="row"><button class="btn p" id="mvPick">ファイルを選ぶ</button><input type="file" id="mvFile" accept=".txt,text/plain" hidden></div>
+  <details style="margin-top:12px"><summary style="cursor:pointer;color:var(--pri);min-height:36px">コードを貼り付けて読み込む</summary><textarea id="mvIn" placeholder="QSB1:… で始まるコードを貼り付け" style="margin-top:6px;min-height:80px;font-size:12px"></textarea><div class="row" style="margin-top:10px"><button class="btn" id="ldCode">読み込む</button></div></details></div></div>`;
+  const $=id=>document.getElementById(id);let code='';
+  // コードは先に作っておく（押してから作ると、iPhoneでコピーや共有が断られることがある）
+  packCode(moveData()).then(c=>{code=c;if(!$('mvOut'))return;$('mvOut').value=c;$('mvLen').textContent=`コードは${c.length.toLocaleString()}文字です。`+(c.length>9000?'LINEのメッセージでは途中で切れることがあるので、上のファイルで移してください。':'');$('mkCode').disabled=$('mvSave').disabled=false}).catch(()=>toast('記録をまとめられませんでした'));
+  $('mvSave').onclick=async()=>{const f=new File([code],'小テスト勉強帳_記録_'+jday(Date.now()).replace(/-/g,'')+'.txt',{type:'text/plain'});
+    if(matchMedia('(pointer:coarse)').matches&&navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});return}catch(e){if(e.name==='AbortError')return}}
+    try{const dl=await claude.use('downloads');await dl.save({filename:f.name,data:f});toast('ファイルを保存しました')}catch(e){toast('保存できませんでした。コードをコピーして移してください')}};
+  $('mkCode').onclick=async()=>{let ok=false;try{await navigator.clipboard.writeText(code);ok=true}catch(e){const o=$('mvOut');o.focus();o.setSelectionRange(0,code.length);try{ok=document.execCommand('copy')}catch(x){}}
+    toast(ok?'全部コピーしました（'+code.length.toLocaleString()+'文字）':'コピーできませんでした。ファイルで移してください')};
+  const load=async v=>{v=String(v||'').trim();if(!v)return toast('コードを貼り付けてください');let d;
+    try{d=await unpackCode(v)}catch(e){return toast(/^QSB[01]:/.test(v)?'コードが途中で切れています。ファイルで移してください':'引き継ぎのコードではありません')}
+    try{const n=await moveLoad(d);toast('読み込みました（'+n+'件）');location.hash='#home'}catch(e){toast(e.message==='kind'?'記録のコードではありません。テストのコードは「問題を取り込む」で使います':e.message==='full'?'端末の空きが足りず、全部は保存できませんでした':'読み込みの途中で失敗しました')}};
+  $('mvPick').onclick=()=>$('mvFile').click();
+  $('mvFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f){let t='';try{t=await f.text()}catch(x){return toast('ファイルを読めませんでした')}load(t)}};
+  $('ldCode').onclick=()=>load($('mvIn').value);
 }
 const REPS=['答えが違う','問題文がおかしい','選択肢がおかしい','解説がおかしい','その他'];
 const repHTML=()=>`<details class="rep" id="rep"><summary>この問題おかしい？</summary><div style="margin-top:8px"><div class="chips">${REPS.map((x,i)=>`<button class="chip" data-rp="${i}">${x}</button>`).join('')}</div><textarea id="repTx" placeholder="どこがおかしいか（なくてもOK）" style="min-height:60px;margin-top:8px"></textarea><div class="row" style="margin-top:8px"><button class="btn p" id="repGo">報告する</button></div><p class="note" style="margin:6px 0 0">押すと管理者に届きます。名前はニックネームだけ送られます。</p></div></details>`;
@@ -1088,7 +1120,8 @@ function ntfDot(){const b=document.getElementById('bell');if(!b)return;const rd=
   b.classList.toggle('on',un);b.classList.toggle('cur',location.hash==='#ntf');b.setAttribute('aria-label',un?'お知らせ（未読あり）':'お知らせ');updBadge()}
 function ntfWhen(at){if(!at)return '';const d=Math.floor((Date.now()+9*36e5)/NTF_DAY)-Math.floor((at+9*36e5)/NTF_DAY);if(d<=0)return '今日';if(d===1)return '昨日';if(d<7)return d+'日前';const x=new Date(at+9*36e5);return (x.getUTCMonth()+1)+'/'+x.getUTCDate()}
 const UPD_INFO={
-'アプリのアイコンを新しくしました':[['アイコンと起動画面を、解答用紙とチェックの絵に変えました'],['ホーム画面のアイコンは、自動では変わらないことがあります。そのままでも今までどおり使えます','アイコンも変えたいときは、先にマイページの「記録の引き継ぎ」でコードを控えてから、ホーム画面に追加し直してください。控えずに消すと、勉強の記録も消えることがあります'],['マイページを開く','#me']],
+'記録の引き継ぎを、ファイルでできるように':[['記録を1つのファイルに保存して、ほかの端末に移せるようになりました。記録が多くても途中で切れません','勉強の記録（連続日数など）と、自分で追加した教科・テスト・まとめも一緒に移ります'],['マイページの「記録の引き継ぎ」で「ファイルに保存・送る」を押します','移す先のアプリで同じ画面を開き、「ファイルを選ぶ」から読み込みます'],['記録の引き継ぎを開く','#move']],
+'アプリのアイコンを新しくしました':[['アイコンと起動画面を、解答用紙とチェックの絵に変えました'],['ホーム画面のアイコンは、自動では変わらないことがあります。そのままでも今までどおり使えます','アイコンも変えたいときは、先にマイページの「記録の引き継ぎ」で記録をファイルに保存します。次にホーム画面へもう1つ追加して、そこで記録を読み込みます。古いほうは、記録が移ったのを見てから消してください'],['記録の引き継ぎを開く','#move']],
 '検索の科目ボタンを、よく使う数個だけにしてすっきり':[['検索欄の下の科目ボタンを、テストが近い科目や学期など数個だけにしました','残りは「ほか」にしまってあります'],['「ほか」を押すと全部の科目が出ます。選ぶと、その科目だけ残って閉じます'],['検索を開く','#find']],
 '終わった科目を「2026後期」のように学期でまとめ、検索からも開けるように。「続きから解く」を消せるように':[['テストが全部終わった科目を、「完了済み」に学期ごとにまとめました','検索に「2026後期」と打つと、そのまとまりと中の科目を開けます。検索欄の下の「2026後期」ボタンで、その学期の科目だけから探せます','ホームの「続きから解く」に「消す」ボタンを付けました。解きかけの記録は残るので、そのテストの画面から続きを解けます'],['下のタブの「完了済み」か、検索から開きます','「続きから解く」は「消す」を押すと消え、次に問題を解きかけにするとまた出ます'],['ホームを開く','#home']],
 '教科の追加や編集の画面に、戻るボタンが出ていなかったのを修正':[['スマホで、教科の追加・編集、テストやまとめの編集、勉強資料PDF、まとめテストを作る画面にも、左上に「戻る」が出るようにしました'],['左上の「戻る」を押します。書きかけの内容があるときは、消してよいか確認が出ます'],['ホームを開く','#home']],
@@ -1283,8 +1316,9 @@ function renderMe(){
   const ex=document.getElementById('expW');if(ex)ex.onclick=exportStandalone;
 }
 
-const APP_VERSION='1.56.2';
+const APP_VERSION='1.57.0';
 const CHANGELOG=[
+  ['1.57.0','1/2','記録の引き継ぎを、ファイルでできるように'],
   ['1.56.2','1/1','アプリのアイコンを新しくしました'],
   ['1.56.1','12/21','検索の科目ボタンを、よく使う数個だけにしてすっきり'],
   ['1.56.0','12/21','終わった科目を「2026後期」のように学期でまとめ、検索からも開けるように。「続きから解く」を消せるように'],
