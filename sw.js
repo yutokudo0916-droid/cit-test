@@ -1,6 +1,6 @@
 // 小テスト勉強帳のサービスワーカー：通知の受け取り＋オフラインで開けるようにする保存（Ver.1.43.0〜）
 const C = 'qsb-off-v1';
-const CORE = ['/', '/manifest.json?v=3', '/icon-192.png?v=3', '/icon-512.png?v=3', '/apple-touch-icon.png?v=3', '/favicon.png?v=3'];
+const CORE = ['/', '/manifest.json?v=4', '/icon-192.png?v=4', '/icon-512.png?v=4', '/apple-touch-icon.png?v=4', '/favicon.png?v=4'];
 const WAIT = 3500; // 電波が弱いとき、これより遅ければ保存しておいたページを出す
 
 const put = (c, key, res) => { if (res && (res.ok || res.type === 'opaque')) return c.put(key, res.clone()).catch(() => {}); };
@@ -83,7 +83,7 @@ self.addEventListener('push', e => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (x) { d = { body: e.data ? e.data.text() : '' }; }
   const jobs = [self.registration.showNotification(d.title || '小テスト勉強帳', {
-    body: d.body || '新しいお知らせがあります', icon: '/icon-192.png?v=3', badge: '/icon-192.png?v=3',
+    body: d.body || '新しいお知らせがあります', icon: '/icon-192.png?v=4', badge: '/icon-192.png?v=4',
     tag: 'adm-daily', data: { url: d.url || '/#admin' }
   })];
   if (d.n && self.navigator && self.navigator.setAppBadge) jobs.push(self.navigator.setAppBadge(d.n).catch(() => {}));
