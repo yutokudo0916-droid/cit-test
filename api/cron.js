@@ -1,4 +1,4 @@
-const { put, list, get } = require('@vercel/blob');
+const { put, list, get, del } = require('@vercel/blob');
 const webpush = require('web-push');
 const CLIENT_ID = '359217256318-vst09htah5tc6i1mmpo7j5rppc6nnouv.apps.googleusercontent.com';
 const ADMIN = 'yutokudo0916@gmail.com';
@@ -35,6 +35,16 @@ async function sendAll(payload) {
   return { sent, subs: keep.length };
 }
 
+// 1年使われていない登録と記録を消す（月に1回、UTCの1日）
+async function sweep(now) {
+  const all = async prefix => { const o = new Map(); let cursor; do { const r = await list({ prefix, limit: 1000, cursor }); r.blobs.forEach(b => o.set(b.pathname.slice(prefix.length), new Date(b.uploadedAt).getTime())); cursor = r.hasMore ? r.cursor : null; } while (cursor); return o; };
+  const acct = await all('acct/'), rec = await all('rec/'), old = now - 365 * 86400000;
+  const gone = [];
+  for (const id of new Set([...acct.keys(), ...rec.keys()])) if (Math.max(acct.get(id) || 0, rec.get(id) || 0) < old) gone.push('rec/' + id, 'acct/' + id);
+  for (let i = 0; i < gone.length; i += 100) await del(gone.slice(i, i + 100));
+  return gone.length / 2;
+}
+
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   try {
@@ -56,6 +66,7 @@ module.exports = async (req, res) => {
       r = await sendAll({ title: '小テスト勉強帳', body: parts.join('・') + 'が届いています', n: n + m, url: '/#admin' });
     }
     await save('push/last.json', { ts: now });
+    if (new Date(now).getUTCDate() === 1) await sweep(now).catch(() => {});
     return res.status(200).json({ n, m, ...r });
   } catch (e) {
     return res.status(500).json({ error: 'server' });
