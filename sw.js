@@ -1,5 +1,5 @@
 // 小テスト勉強帳のサービスワーカー：通知の受け取り＋オフラインで開けるようにする保存（Ver.1.43.0〜）
-const C = 'qsb-off-v1';
+const C = 'qsb-off-v2';
 const CORE = ['/', '/manifest.json?v=4', '/icon-192.png?v=4', '/icon-512.png?v=4', '/apple-touch-icon.png?v=4', '/favicon.png?v=4'];
 const WAIT = 3500; // 電波が弱いとき、これより遅ければ保存しておいたページを出す
 
@@ -37,12 +37,8 @@ async function page(e, u) {
   const cached = await c.match('/');
   // 更新のときの読み込み（?u=）は待つ（古いページを出すと更新をくり返すため）
   if (!cached || u.searchParams.has('u')) return net.catch(() => cached || Response.error());
-  return new Promise(ok => {
-    let done = false;
-    const fin = r => { if (!done) { done = true; clearTimeout(t); ok(r); } };
-    const t = setTimeout(() => fin(cached), WAIT);
-    net.then(res => fin(res.ok ? res : cached), () => fin(cached));
-  });
+  // 保存しておいたページをすぐ出す（新しい版は裏で保存し、ページ側の更新確認で切りかえる）
+  return cached;
 }
 async function staleWhile(e) {
   const c = await caches.open(C), hit = await c.match(e.request);
@@ -69,7 +65,7 @@ self.addEventListener('fetch', e => {
     if (u.pathname.startsWith('/api/') || u.pathname === '/sw.js') return;
     if (r.mode === 'navigate') return e.respondWith(page(e, u));
     if (u.searchParams.has('chk')) return; // 新しい版の確認はそのまま通す
-    if (u.pathname === '/yomi.json') return e.respondWith(cacheFirst(e));
+    if (u.pathname === '/yomi.json' || u.pathname === '/seed.json') return e.respondWith(cacheFirst(e));
     if (u.pathname.startsWith('/past/')) return e.respondWith(netFirst(e));
     if (/\.(png|jpg|webp|ico|json)$/.test(u.pathname)) return e.respondWith(staleWhile(e));
     return;
